@@ -12,7 +12,9 @@ function setup() {
     await user.type(input, `${text}{Enter}`)
   }
   const itemTexts = () =>
-    screen.getAllByRole("listitem").map((li) => li.textContent)
+    screen
+      .getAllByRole("listitem")
+      .map((li) => within(li).getByTitle("더블클릭하여 수정").textContent)
   return { user, input, addTodo, itemTexts, ...utils }
 }
 
@@ -83,7 +85,9 @@ describe("TodoApp", () => {
     render(<TodoApp />)
 
     const items = screen.getAllByRole("listitem")
-    expect(items.map((li) => li.textContent)).toEqual(["장보기", "청소하기"])
+    expect(
+      items.map((li) => within(li).getByTitle("더블클릭하여 수정").textContent)
+    ).toEqual(["장보기", "청소하기"])
     expect(
       within(items[0]).getByRole("checkbox", { name: "장보기 완료" })
     ).toBeChecked()

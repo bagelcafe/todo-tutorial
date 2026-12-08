@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it } from "vitest"
 
@@ -19,7 +19,9 @@ function setup() {
   const filter = (name: "전체" | "진행중" | "완료") =>
     screen.getByRole("tab", { name })
   const itemTexts = () =>
-    screen.queryAllByRole("listitem").map((li) => li.textContent)
+    screen
+      .queryAllByRole("listitem")
+      .map((li) => within(li).getByTitle("더블클릭하여 수정").textContent)
   return { user, filter, itemTexts }
 }
 

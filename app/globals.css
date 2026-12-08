@@ -127,3 +127,55 @@
     @apply font-sans;
     }
 }
+/* Todo "진행 중" 애니메이션 — 할 일 내용에 맞춰 todo-app.tsx에서 선택한다 */
+@keyframes todo-walk {
+  0%, 100% { transform: translateX(-3px) rotate(-6deg); }
+  50% { transform: translateX(3px) rotate(6deg); }
+}
+@keyframes todo-bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+@keyframes todo-shake {
+  0%, 60%, 100% { transform: rotate(0); }
+  10%, 30%, 50% { transform: rotate(-14deg); }
+  20%, 40% { transform: rotate(14deg); }
+}
+@keyframes todo-sweep {
+  0%, 100% { transform: rotate(-20deg); }
+  50% { transform: rotate(20deg); }
+}
+@keyframes todo-run {
+  0%, 100% { transform: translateX(-4px) scaleX(-1); }
+  50% { transform: translateX(4px) scaleX(-1); }
+}
+@keyframes todo-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.25); }
+}
+@keyframes todo-flip {
+  0%, 40% { transform: rotate(0); }
+  60%, 100% { transform: rotate(180deg); }
+}
+@keyframes todo-dots {
+  0%, 20% { opacity: 0.2; }
+  50% { opacity: 1; }
+  100% { opacity: 0.2; }
+}
+
+@layer utilities {
+  .todo-anim-walk { animation: todo-walk 0.9s ease-in-out infinite; }
+  .todo-anim-bounce { animation: todo-bounce 0.8s ease-in-out infinite; }
+  .todo-anim-shake { animation: todo-shake 1.4s ease-in-out infinite; }
+  .todo-anim-sweep { animation: todo-sweep 0.9s ease-in-out infinite; transform-origin: 80% 20%; }
+  .todo-anim-run { animation: todo-run 0.5s ease-in-out infinite; }
+  .todo-anim-pulse { animation: todo-pulse 1s ease-in-out infinite; }
+  .todo-anim-flip { animation: todo-flip 2s ease-in-out infinite; }
+  .todo-dot { animation: todo-dots 1.2s ease-in-out infinite; }
+  .todo-dot:nth-child(2) { animation-delay: 0.2s; }
+  .todo-dot:nth-child(3) { animation-delay: 0.4s; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [class*="todo-anim-"], .todo-dot { animation: none !important; }
+}

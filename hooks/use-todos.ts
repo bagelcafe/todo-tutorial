@@ -6,6 +6,9 @@ export type Todo = {
   id: string
   text: string
   completed: boolean
+  // 이전 버전에서 저장된 항목에는 없을 수 있다
+  createdAt?: number
+  completedAt?: number
 }
 
 const STORAGE_KEY = "todos"
@@ -56,7 +59,12 @@ export function useTodos() {
   const addTodo = useCallback(
     (text: string) =>
       update((prev) => [
-        { id: crypto.randomUUID(), text, completed: false },
+        {
+          id: crypto.randomUUID(),
+          text,
+          completed: false,
+          createdAt: Date.now(),
+        },
         ...prev,
       ]),
     [update]
@@ -65,7 +73,15 @@ export function useTodos() {
   const toggleTodo = useCallback(
     (id: string) =>
       update((prev) =>
-        prev.map((t) => (t.id === id ? { ...t, completed: !t.completed } : t))
+        prev.map((t) =>
+          t.id === id
+            ? {
+                ...t,
+                completed: !t.completed,
+                completedAt: t.completed ? undefined : Date.now(),
+              }
+            : t
+        )
       ),
     [update]
   )
