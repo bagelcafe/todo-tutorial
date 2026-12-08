@@ -6,6 +6,7 @@ import { Trash2Icon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useTodos, type Todo } from "@/hooks/use-todos"
 import { cn } from "@/lib/utils"
 
@@ -51,38 +52,41 @@ export function TodoApp() {
         aria-label="새 할 일"
         autoFocus
       />
-      <div role="group" aria-label="필터" className="flex gap-1">
-        {FILTERS.map(({ value, label }) => (
-          <Button
-            key={value}
-            variant={filter === value ? "secondary" : "ghost"}
-            size="sm"
-            aria-pressed={filter === value}
-            onClick={() => setFilter(value)}
-          >
-            {label}
-          </Button>
-        ))}
-      </div>
-      {visibleTodos.length === 0 ? (
-        <p className="py-6 text-center text-sm text-muted-foreground">
-          {todos.length === 0
-            ? "할 일이 없습니다"
-            : "해당하는 할 일이 없습니다"}
-        </p>
-      ) : (
-        <ul className="flex flex-col gap-1">
-          {visibleTodos.map((todo) => (
-            <TodoItem
-              key={todo.id}
-              todo={todo}
-              onToggle={() => toggleTodo(todo.id)}
-              onDelete={() => deleteTodo(todo.id)}
-              onEdit={(text) => editTodo(todo.id, text)}
-            />
+      <Tabs
+        value={filter}
+        onValueChange={(value) => setFilter(value as Filter)}
+        className="gap-4"
+      >
+        <TabsList aria-label="필터" className="w-full">
+          {FILTERS.map(({ value, label }) => (
+            <TabsTrigger key={value} value={value}>
+              {label}
+            </TabsTrigger>
           ))}
-        </ul>
-      )}
+        </TabsList>
+        {/* 탭마다 같은 목록을 필터만 바꿔 보여 주므로 현재 탭의 패널 하나만 쓴다 */}
+        <TabsContent value={filter}>
+          {visibleTodos.length === 0 ? (
+            <p className="py-6 text-center text-sm text-muted-foreground">
+              {todos.length === 0
+                ? "할 일이 없습니다"
+                : "해당하는 할 일이 없습니다"}
+            </p>
+          ) : (
+            <ul className="flex flex-col gap-1">
+              {visibleTodos.map((todo) => (
+                <TodoItem
+                  key={todo.id}
+                  todo={todo}
+                  onToggle={() => toggleTodo(todo.id)}
+                  onDelete={() => deleteTodo(todo.id)}
+                  onEdit={(text) => editTodo(todo.id, text)}
+                />
+              ))}
+            </ul>
+          )}
+        </TabsContent>
+      </Tabs>
     </div>
   )
 }
