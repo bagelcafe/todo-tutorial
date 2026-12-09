@@ -97,3 +97,135 @@ describe("TodoApp", () => {
     ).not.toBeChecked()
   })
 })
+
+describe("TodoApp 화면 개선", () => {
+  it("6. 입력 후 '추가' 버튼을 누르면 Enter와 같이 추가되고, 빈 입력이면 버튼이 비활성이다", async () => {
+    const { user, input, itemTexts } = setup()
+    const addButton = screen.getByRole("button", { name: "추가" })
+
+    expect(addButton).toBeDisabled()
+    await user.type(input, "   ")
+    expect(addButton).toBeDisabled()
+
+    await user.clear(input)
+    await user.type(input, "  장보기  ")
+    expect(addButton).toBeEnabled()
+    await user.click(addButton)
+
+    expect(itemTexts()).toEqual(["장보기"])
+    expect(input).toHaveValue("")
+    expect(addButton).toBeDisabled()
+  })
+
+  it("7. '완료' 필터에서 '추가' 버튼으로 추가해도 '전체' 필터로 돌아간다", async () => {
+    const { user, input, addTodo, itemTexts } = setup()
+    await addTodo("청소하기")
+    await user.click(screen.getByRole("checkbox", { name: "청소하기 완료" }))
+    await user.click(screen.getByRole("tab", { name: "완료" }))
+
+    await user.type(input, "장보기")
+    await user.click(screen.getByRole("button", { name: "추가" }))
+
+    expect(screen.getByRole("tab", { name: "전체" })).toHaveAttribute(
+      "aria-selected",
+      "true"
+    )
+    expect(itemTexts()).toEqual(["장보기", "청소하기"])
+  })
+
+  it("8. 할 일이 없으면 진행률을 숨기고, 완료할수록 진행률이 올라가며 모두 끝내면 축하 문구가 보인다", async () => {
+    const { user, addTodo } = setup()
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument()
+    expect(screen.getByText("아직 할 일이 없어요")).toBeInTheDocument()
+
+    await addTodo("청소하기")
+    await addTodo("장보기")
+    await addTodo("운동하기")
+    const bar = screen.getByRole("progressbar", { name: "완료율" })
+    expect(bar).toHaveAttribute("aria-valuenow", "0")
+    expect(screen.getByText("0%")).toBeInTheDocument()
+
+    await user.click(screen.getByRole("checkbox", { name: "장보기 완료" }))
+    // 1/3 = 33.3% → 반올림
+    expect(bar).toHaveAttribute("aria-valuenow", "33")
+    expect(screen.getByText("33%")).toBeInTheDocument()
+    expect(screen.queryByText(/모두 끝냈어요/)).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole("checkbox", { name: "청소하기 완료" }))
+    await user.click(screen.getByRole("checkbox", { name: "운동하기 완료" }))
+    expect(bar).toHaveAttribute("aria-valuenow", "100")
+    expect(screen.getByText(/모두 끝냈어요/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole("checkbox", { name: "운동하기 완료" }))
+    expect(bar).toHaveAttribute("aria-valuenow", "67")
+    expect(screen.queryByText(/모두 끝냈어요/)).not.toBeInTheDocument()
+  })
+
+  it("9. 필터 탭에 개수가 표시되고, 탭 이름은 개수 없이 그대로 읽힌다", async () => {
+    const { user, addTodo } = setup()
+    await addTodo("청소하기")
+    await addTodo("장보기")
+    await user.click(screen.getByRole("checkbox", { name: "장보기 완료" }))
+
+    expect(screen.getByRole("tab", { name: "전체" })).toHaveTextContent(
+      /^전체2$/
+    )
+    expect(screen.getByRole("tab", { name: "진행중" })).toHaveTextContent(
+      /^진행중1$/
+    )
+    expect(screen.getByRole("tab", { name: "완료" })).toHaveTextContent(
+      /^완료1$/
+    )
+  })
+
+  it("10. 필터를 바꾸거나 체크 해제·삭제해도 탭 개수는 전체 목록 기준으로 갱신된다", async () => {
+    const { user, addTodo } = setup()
+    const tab = (name: string) => screen.getByRole("tab", { name })
+    await addTodo("청소하기")
+    await addTodo("장보기")
+    await addTodo("운동하기")
+    await user.click(screen.getByRole("checkbox", { name: "장보기 완료" }))
+    await user.click(screen.getByRole("checkbox", { name: "운동하기 완료" }))
+
+    await user.click(tab("완료"))
+    expect(tab("전체")).toHaveTextContent(/^전체3$/)
+    expect(tab("진행중")).toHaveTextContent(/^진행중1$/)
+    expect(tab("완료")).toHaveTextContent(/^완료2$/)
+
+    await user.click(screen.getByRole("checkbox", { name: "장보기 완료" }))
+    expect(tab("진행중")).toHaveTextContent(/^진행중2$/)
+    expect(tab("완료")).toHaveTextContent(/^완료1$/)
+
+    await user.click(screen.getByRole("button", { name: "운동하기 삭제" }))
+    expect(tab("전체")).toHaveTextContent(/^전체2$/)
+    expect(tab("완료")).toHaveTextContent(/^완료0$/)
+  })
+
+  it("11. 마지막 할 일을 삭제하면 진행률이 사라지고 빈 상태 안내가 다시 보인다", async () => {
+    const { user, addTodo } = setup()
+    await addTodo("장보기")
+    expect(screen.getByRole("progressbar")).toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: "장보기 삭제" }))
+
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument()
+    expect(screen.queryByText(/NaN/)).not.toBeInTheDocument()
+    expect(screen.getByText("아직 할 일이 없어요")).toBeInTheDocument()
+  })
+
+  it("12. 남은 미완료 항목을 삭제해 모두 완료 상태가 되면 100%와 축하 문구가 보인다", async () => {
+    const { user, addTodo } = setup()
+    await addTodo("청소하기")
+    await addTodo("장보기")
+    await user.click(screen.getByRole("checkbox", { name: "장보기 완료" }))
+    expect(screen.queryByText(/모두 끝냈어요/)).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: "청소하기 삭제" }))
+
+    expect(screen.getByRole("progressbar")).toHaveAttribute(
+      "aria-valuenow",
+      "100"
+    )
+    expect(screen.getByText(/모두 끝냈어요/)).toBeInTheDocument()
+  })
+})

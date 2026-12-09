@@ -1,7 +1,13 @@
 "use client"
 
-import { useRef, useState } from "react"
-import { CalendarDaysIcon, CheckCircle2Icon, Trash2Icon } from "lucide-react"
+import { useRef, useState, useSyncExternalStore } from "react"
+import {
+  CalendarDaysIcon,
+  CheckCircle2Icon,
+  ClipboardListIcon,
+  PlusIcon,
+  Trash2Icon,
+} from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -28,6 +34,26 @@ const dateFormat = new Intl.DateTimeFormat("ko-KR", {
 
 function formatDate(ts: number) {
   return dateFormat.format(new Date(ts))
+}
+
+const todayFormat = new Intl.DateTimeFormat("ko-KR", {
+  month: "long",
+  day: "numeric",
+  weekday: "long",
+})
+
+const noopSubscribe = () => () => {}
+
+// 오늘 날짜. 서버 렌더(빌드 시점)의 날짜가 박히지 않도록 브라우저에서만 그린다.
+export function TodayLabel() {
+  const today = useSyncExternalStore(
+    noopSubscribe,
+    () => todayFormat.format(new Date()),
+    () => null
+  )
+  return (
+    <p className="min-h-5 text-sm font-medium text-muted-foreground">{today}</p>
+  )
 }
 
 // 할 일 문장에서 키워드로 활동을 추정해 어울리는 이모지와 애니메이션을 고른다.
@@ -137,9 +163,17 @@ export function TodoApp() {
         : todo.completed
   )
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    // 한글 조합 중 Enter는 무시 (중복 추가 방지)
-    if (e.key !== "Enter" || e.nativeEvent.isComposing) return
+  const completedCount = todos.filter((t) => t.completed).length
+  const activeCount = todos.length - completedCount
+  const percent =
+    todos.length === 0 ? 0 : Math.round((completedCount / todos.length) * 100)
+  const counts: Record<Filter, number> = {
+    all: todos.length,
+    active: activeCount,
+    completed: completedCount,
+  }
+
+  const submit = () => {
     const text = draft.trim()
     if (!text) return
     addTodo(text)
@@ -148,27 +182,77 @@ export function TodoApp() {
     setFilter("all")
   }
 
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    // 한글 조합 중 Enter는 무시 (중복 추가 방지)
+    if (e.key !== "Enter" || e.nativeEvent.isComposing) return
+    submit()
+  }
+
   return (
-    <div className="flex flex-col gap-4">
-      <Input
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={handleKeyDown}
-        placeholder="할 일을 입력하고 Enter"
-        aria-label="새 할 일"
-        autoFocus
-      />
+    <div className="flex flex-col gap-5">
+      <div className="flex gap-2 rounded-2xl border bg-card p-2 shadow-sm focus-within:border-ring/60">
+        <Input
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={handleKeyDown}
+          placeholder="할 일을 입력하고 Enter"
+          aria-label="새 할 일"
+          autoFocus
+          className="h-10 border-0 bg-transparent text-base shadow-none focus-visible:ring-0 dark:bg-transparent"
+        />
+        <Button
+          onClick={submit}
+          disabled={!draft.trim()}
+          className="h-10 shrink-0 rounded-xl px-4"
+        >
+          <PlusIcon data-icon="inline-start" />
+          추가
+        </Button>
+      </div>
       {todos.length === 0 ? (
-        <p className="py-10 text-center text-base text-muted-foreground">
-          아직 할 일이 없어요. 위에 입력하고 Enter를 눌러 추가해 보세요.
-        </p>
+        <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed bg-card/50 px-6 py-14 text-center">
+          <span className="flex size-14 items-center justify-center rounded-full bg-primary/10 text-primary">
+            <ClipboardListIcon className="size-7" aria-hidden />
+          </span>
+          <p className="text-base font-medium">아직 할 일이 없어요</p>
+          <p className="text-sm text-muted-foreground">
+            위에 입력하고 Enter를 눌러 추가해 보세요.
+          </p>
+        </div>
       ) : (
         <>
-          <p className="text-sm text-muted-foreground">
-            전체 {todos.length}개 · 완료{" "}
-            {todos.filter((t) => t.completed).length}개 · 남은 일{" "}
-            {todos.filter((t) => !t.completed).length}개
-          </p>
+          <section
+            aria-label="진행 상황"
+            className="flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-sm"
+          >
+            <div className="flex items-baseline justify-between gap-2">
+              <p className="text-sm text-muted-foreground">
+                전체 {todos.length}개 · 완료 {completedCount}개 · 남은 일{" "}
+                {activeCount}개
+              </p>
+              <span className="text-2xl font-bold text-emerald-600 tabular-nums dark:text-emerald-400">
+                {percent}%
+              </span>
+            </div>
+            <div
+              role="progressbar"
+              aria-label="완료율"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={percent}
+              className="h-2 overflow-hidden rounded-full bg-muted"
+            >
+              <div
+                className="h-full rounded-full bg-emerald-500 transition-[width] duration-500 ease-out"
+                style={{ width: `${percent}%` }}
+              />
+            </div>
+            {activeCount === 0 && (
+              <p className="text-sm font-medium text-emerald-700 dark:text-emerald-400">
+                🎉 오늘 할 일을 모두 끝냈어요!
+              </p>
+            )}
+          </section>
           <Tabs
             value={filter}
             onValueChange={(value) => setFilter(value as Filter)}
@@ -176,19 +260,26 @@ export function TodoApp() {
           >
             <TabsList aria-label="필터" className="w-full">
               {FILTERS.map(({ value, label }) => (
-                <TabsTrigger key={value} value={value}>
+                <TabsTrigger key={value} value={value} className="gap-1.5">
                   {label}
+                  {/* 개수는 위 진행 상황에서 읽히므로 탭 이름에서는 뺀다 */}
+                  <span
+                    aria-hidden
+                    className="rounded-full bg-muted-foreground/10 px-1.5 text-xs tabular-nums"
+                  >
+                    {counts[value]}
+                  </span>
                 </TabsTrigger>
               ))}
             </TabsList>
             {/* 탭마다 같은 목록을 필터만 바꿔 보여 주므로 현재 탭의 패널 하나만 쓴다 */}
             <TabsContent value={filter}>
               {visibleTodos.length === 0 ? (
-                <p className="py-6 text-center text-sm text-muted-foreground">
+                <p className="rounded-2xl border border-dashed py-8 text-center text-sm text-muted-foreground">
                   해당하는 할 일이 없습니다
                 </p>
               ) : (
-                <ul className="flex flex-col gap-3">
+                <ul className="flex flex-col gap-2.5">
                   {visibleTodos.map((todo) => (
                     <TodoItem
                       key={todo.id}
@@ -252,17 +343,17 @@ function TodoItem({
   return (
     <li
       className={cn(
-        "group flex items-start gap-3 rounded-xl border p-4 transition-colors",
+        "group flex animate-in items-start gap-3 rounded-2xl border p-4 shadow-sm transition-all fade-in-0 slide-in-from-top-1",
         todo.completed
-          ? "border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/40"
-          : "border-border bg-card hover:border-ring/50"
+          ? "border-emerald-200/70 bg-emerald-50/70 shadow-none dark:border-emerald-900 dark:bg-emerald-950/30"
+          : "border-border bg-card hover:-translate-y-px hover:border-ring/40 hover:shadow-md"
       )}
     >
       <Checkbox
         checked={todo.completed}
         onCheckedChange={onToggle}
         aria-label={`${todo.text} 완료`}
-        className="mt-1 size-5 data-checked:border-emerald-600 data-checked:bg-emerald-600 dark:data-checked:bg-emerald-600"
+        className="mt-1 size-5 rounded-full data-checked:border-emerald-600 data-checked:bg-emerald-600 dark:data-checked:bg-emerald-600"
       />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         {editing ? (
@@ -282,7 +373,7 @@ function TodoItem({
             className={cn(
               "cursor-text text-lg leading-snug font-medium break-all select-none",
               todo.completed &&
-                "text-emerald-700 line-through decoration-emerald-400 dark:text-emerald-400"
+                "text-muted-foreground line-through decoration-emerald-500/70"
             )}
           >
             {todo.text}
@@ -309,7 +400,7 @@ function TodoItem({
         size="icon-sm"
         onClick={onDelete}
         aria-label={`${todo.text} 삭제`}
-        className="text-muted-foreground hover:text-destructive"
+        className="text-muted-foreground transition-opacity group-hover:opacity-100 hover:text-destructive focus-visible:opacity-100 sm:opacity-0 [@media(hover:none)]:opacity-100"
       >
         <Trash2Icon className="size-5" />
       </Button>
